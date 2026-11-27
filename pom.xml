@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <groupId>com.servet.mobile</groupId>
+  <artifactId>mobile-test-framework</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <name>mobile-test-framework</name>
+  <description>Appium test framework for Android and iOS: a core without app types, app modules and Cucumber scenarios</description>
+
+  <modules>
+    <module>framework-core</module>
+    <module>app-mydemo</module>
+    <module>app-wikipedia</module>
+    <module>tests</module>
+  </modules>
+
+  <properties>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    <maven.compiler.release>21</maven.compiler.release>
+    <appium.client.version>11.0.0</appium.client.version>
+    <selenium.version>4.52.0</selenium.version>
+    <cucumber.version>8.0.4</cucumber.version>
+    <junit.version>6.1.3</junit.version>
+    <assertj.version>3.27.7</assertj.version>
+    <archunit.version>1.5.1</archunit.version>
+    <!-- Cucumber 8 artık bir JSON kütüphanesi getirmiyor; html/json raporları için gerekli -->
+    <jackson.version>3.2.4</jackson.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>org.seleniumhq.selenium</groupId>
+        <artifactId>selenium-bom</artifactId>
+        <version>${selenium.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>cucumber-bom</artifactId>
+        <version>${cucumber.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>org.junit</groupId>
+        <artifactId>junit-bom</artifactId>
+        <version>${junit.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+      <dependency>
+        <groupId>io.appium</groupId>
+        <artifactId>java-client</artifactId>
+        <version>${appium.client.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.seleniumhq.selenium</groupId>
+        <artifactId>selenium-support</artifactId>
+        <version>${selenium.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>tools.jackson.core</groupId>
+        <artifactId>jackson-databind</artifactId>
+        <version>${jackson.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.assertj</groupId>
+        <artifactId>assertj-core</artifactId>
+        <version>${assertj.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.tngtech.archunit</groupId>
+        <artifactId>archunit-junit5</artifactId>
+        <version>${archunit.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.servet.mobile</groupId>
+        <artifactId>framework-core</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.servet.mobile</groupId>
+        <artifactId>app-mydemo</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.servet.mobile</groupId>
+        <artifactId>app-wikipedia</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <version>3.13.0</version>
+        </plugin>
+        <plugin>
+          <artifactId>maven-surefire-plugin</artifactId>
+          <version>3.5.6</version>
+          <configuration>
+            <!-- proje E:'de, manifest JAR C:'de: JDK 26 aksi halde classpath girdilerini düşürüyor -->
+            <useManifestOnlyJar>false</useManifestOnlyJar>
+            <!-- apps/ gibi yollar hangi modülden koşulursa koşulsun proje köküne göre çözülür -->
+            <systemPropertyVariables>
+              <project.root>${maven.multiModuleProjectDirectory}</project.root>
+            </systemPropertyVariables>
+            <!-- kullanıcı özellikleri (-Ddevices, -Dgroups, -Dprofile ...) fork edilen JVM'e kendiliğinden ulaşır -->
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
+</project>

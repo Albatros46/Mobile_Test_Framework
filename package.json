@@ -1,0 +1,15 @@
+{
+  "name": "mobile-test-framework-server",
+  "private": true,
+  "description": "Pinned Appium server with its Android and iOS drivers for this project",
+  "scripts": {
+    "appium": "appium --port 4723 --address 127.0.0.1 --allow-insecure uiautomator2:chromedriver_autodownload",
+    "doctor:android": "appium driver doctor uiautomator2",
+    "doctor:ios": "appium driver doctor xcuitest"
+  },
+  "devDependencies": {
+    "appium": "3.9.0",
+    "appium-uiautomator2-driver": "8.7.3",
+    "appium-xcuitest-driver": "12.22.8"
+  }
+}
