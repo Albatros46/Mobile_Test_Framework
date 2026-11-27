@@ -95,7 +95,8 @@ Locator coverage test: every element has an Android and an iOS locator unless `@
 - Unit tests: 156 green without a device (framework-core 128, app-mydemo 5, app-wikipedia 7, tests 16).
 - Android 15 emulator, local, through `scripts/ci-android.sh` (the same script CI uses): regular run 19 scenarios, 19 passed (about 11 minutes); known-bug run 1 scenario (MDA-03), 1 passed. The iOS-only MDA-04 is not part of the Android runs.
 - Control run: with the add-to-cart tap removed the 3 cart scenarios failed; restored afterwards.
-- iOS: a CI job on a macOS simulator is set up but has not run yet; results will be reported after the first CI run.
+- iOS, CI on macOS 15 with an iPhone 16 simulator: 9 scenarios (the `@ios` ones, including the known bug MDA-04), 9 passed, about 9 minutes.
+- Android in CI (API 35 emulator, same script as locally): green on the first run.
 - BrowserStack runs only when the repository secrets exist and has not yet run on real devices.
 
 ## CI jobs
