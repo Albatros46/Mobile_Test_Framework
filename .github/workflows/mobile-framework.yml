@@ -1,0 +1,166 @@
+name: Mobile Framework
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: mvn -B test -Dgroups=unit
+
+  android:
+    needs: unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: bash scripts/download-apps.sh
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@c9c93e6ba9c4194322e114c40970d5983d9a07cc # v2.38.0
+        with:
+          api-level: 35
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect
+          # Appium, normal senaryolar ve bilinen hata senaryosu; ayrıntılar betiğin içinde.
+          script: bash scripts/ci-android.sh
+      - name: Upload android results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-results
+          retention-days: 14
+          if-no-files-found: ignore
+          path: results
+
+  ios:
+    needs: unit
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/download-apps.sh
+      - run: xcrun simctl list devices available | grep -i "iphone 16" | head -3
+      - name: Start Appium
+        run: |
+          nohup npx appium --port 4723 --address 127.0.0.1 > appium-ios.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:4723/status > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          echo "Appium did not start on 127.0.0.1:4723" >&2
+          tail -n 50 appium-ios.log >&2 || true
+          exit 1
+      - run: mvn -B test -DexcludedGroups=unit -Dplatform=ios -Dtarget=local -Ddevices="iPhone 16" -Dwait.seconds=60 -Dcucumber.filter.tags="@ios and not @cloud"
+      - name: Upload ios results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ios-results
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            tests/target/cucumber-report.html
+            tests/target/cucumber.json
+            tests/target/summary.json
+            tests/target/evidence
+            tests/target/surefire-reports
+            appium-ios.log
+
+  gate:
+    needs: unit
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - id: check
+        env:
+          BS_USER: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          if [ -n "$BS_USER" ] && [ -n "$BS_KEY" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  browserstack:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - run: bash scripts/download-apps.sh
+      - env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          BUILD_NAME: "${{ github.repository }} #${{ github.run_number }}"
+        run: mvn -B test -DexcludedGroups=unit -Dplatform=android -Dtarget=browserstack -Dcucumber.filter.tags="@smoke and not @hybrid and not @wikipedia" -Dbrowserstack.build="$BUILD_NAME"
+      - if: always()
+        env:
+          BUILD_NAME: "${{ github.repository }} #${{ github.run_number }}"
+        run: |
+          echo "$BUILD_NAME" >> "$GITHUB_STEP_SUMMARY"
+          echo "Sessions are in the BrowserStack App Automate dashboard (login required)." >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload browserstack results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: browserstack-results
+          retention-days: 14
+          if-no-files-found: ignore
+          path: |
+            tests/target/cucumber-report.html
+            tests/target/cucumber.json
+            tests/target/summary.json
+            tests/target/surefire-reports
